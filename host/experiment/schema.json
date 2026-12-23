@@ -1,0 +1,31 @@
+[
+  {
+    "namespace": "VimiumChrome",
+    "description": "Privileged bridge into the Thunderbird main window (messenger.xhtml). The ONLY route to the chrome UI (folder tree, message list, toolbars). Phase 3 — fragile across Thunderbird releases (REPORT.md §3).",
+    "functions": [
+      {
+        "name": "attach",
+        "type": "function",
+        "description": "Inject the Vimium chrome engine (injected_chrome.js, which loads wasm) into every open main window and future ones. Returns once attached.",
+        "async": true,
+        "parameters": []
+      },
+      {
+        "name": "detach",
+        "type": "function",
+        "description": "Remove the injected engine and all listeners from every main window (teardown on disable — AGENTS.md §0 'tear listeners down').",
+        "async": true,
+        "parameters": []
+      },
+      {
+        "name": "performAction",
+        "type": "function",
+        "description": "Run a privileged chrome action that cannot be done in-realm (e.g. select a folder / message row via the DB view). Crossed ONLY for privileged actions, never per keystroke (REPORT.md §6 item 6).",
+        "async": true,
+        "parameters": [
+          { "name": "action", "type": "object", "additionalProperties": true, "description": "A tbv_contract::CoreAction the injected engine could not apply locally." }
+        ]
+      }
+    ]
+  }
+]

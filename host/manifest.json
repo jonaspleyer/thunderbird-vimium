@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "Thunderbird Vimium",
+  "version": "0.1.0",
+  "description": "Vimium-style keyboard control for Thunderbird. Rust-core (wasm) + JS host.",
+
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "thunderbird-vimium@jonas.example",
+      "strict_min_version": "128.0"
+    }
+  },
+
+  "background": {
+    "scripts": ["background/background.js"]
+  },
+
+  "permissions": [
+    "storage",
+    "messagesRead",
+    "scripting"
+  ],
+
+  "commands": {
+    "toggle-vimium": {
+      "suggested_key": { "default": "Ctrl+Shift+V" },
+      "description": "Enable/disable Thunderbird Vimium"
+    }
+  },
+
+  "experiment_apis": {
+    "VimiumChrome": {
+      "schema": "experiment/schema.json",
+      "parent": {
+        "scopes": ["addon_parent"],
+        "paths": [["VimiumChrome"]],
+        "script": "experiment/api.js"
+      }
+    }
+  },
+
+  "web_accessible_resources": [
+    {
+      "resources": ["pkg/*"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}
