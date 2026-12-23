@@ -1,0 +1,78 @@
+# Publishes a GitHub Release with the bundled .xpi whenever the add-on version
+# changes.
+#
+# "Version changed" is detected idempotently: the add-on version is read from
+# host/manifest.json, and a release is cut only if the tag v<version> does not
+# already exist. So bumping the version in host/manifest.json (and landing it on
+# main) triggers exactly one release; pushes that don't change the version do
+# nothing.
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write          # needed to create tags and releases
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0       # need tags to tell whether this version shipped
+
+      - name: Read version and check for an existing tag
+        id: v
+        run: |
+          version="$(grep -m1 '"version"' host/manifest.json \
+            | sed -E 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/')"
+          [ -n "$version" ] || { echo "could not read version"; exit 1; }
+          tag="v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "new=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$tag already exists — no release."
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$tag is new — building a release."
+          fi
+
+      - name: Install Rust (stable + wasm target)
+        if: steps.v.outputs.new == 'true'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+        if: steps.v.outputs.new == 'true'
+
+      - name: Resolve required wasm-bindgen version
+        if: steps.v.outputs.new == 'true'
+        id: wb
+        run: echo "ver=$(awk '/^name = \"wasm-bindgen\"$/{f=1} f&&/^version = /{gsub(/[\",]/,\"\");print $3; exit}' Cargo.lock)" >> "$GITHUB_OUTPUT"
+
+      - name: Install wasm-bindgen-cli
+        if: steps.v.outputs.new == 'true'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@${{ steps.wb.outputs.ver }}
+
+      - name: Build and bundle
+        if: steps.v.outputs.new == 'true'
+        env:
+          TBV_SKIP_WASM_BINDGEN_INSTALL: "1"
+        run: ./scripts/build.sh
+
+      - name: Create release
+        if: steps.v.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.v.outputs.tag }}" dist/*.xpi \
+            --target "$GITHUB_SHA" \
+            --title "${{ steps.v.outputs.tag }}" \
+            --notes "Automated release of Thunderbird Vimium ${{ steps.v.outputs.version }}. Load the attached .xpi via Thunderbird → Tools → Developer Tools → Debug Add-ons → Load Temporary Add-on (see host/README.md)."
