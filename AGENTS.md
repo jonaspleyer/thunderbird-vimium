@@ -191,15 +191,21 @@ status inconsistencies. **It must not auto-resolve anything** — it reports fin
 
 ## 6. Repository layout (target)
 
+The repo is a **virtual Cargo workspace** (`0006`). The root `Cargo.toml` is package-less and
+globs members as `crates/*`, so adding a crate never edits the root manifest. Agents create
+crates freely, even small ones (`0005`).
+
 ```
 thunderbird-vimium/
 ├── AGENTS.md                 ← this file
 ├── CLAUDE.md                 ← auto-load shim (imports AGENTS.md + decisions index)
 ├── REPORT.md / report.html   ← the feasibility study that motivates the design
-├── Cargo.toml                ← Rust workspace root
-├── core/                     ← Rust logic crate, compiled to wasm (no I/O, no DOM)
-│   └── src/ { handler_stack, mode/, keys, hints, settings, commands, geometry }.rs
-├── host/                     ← the JavaScript MailExtension (.xpi source)
+├── Cargo.toml                ← virtual workspace root (members = crates/*)
+├── crates/
+│   ├── plugin/               ← THE bundling crate → wasm (cdylib). interface side.
+│   ├── <interface crates>/   ← outward-facing TB↔WASM↔Rust bridge. interface side (Agent 1).
+│   └── <algorithm crates>/   ← pure-Rust internal libs (modes, keys, hints, …). (Agent 2).
+├── host/                     ← the JavaScript MailExtension (.xpi source)   [interface side]
 │   ├── manifest.json
 │   ├── background/           ← background script, loads the wasm module
 │   ├── experiment/           ← privileged Experiment API into messenger.xhtml
@@ -211,8 +217,10 @@ thunderbird-vimium/
     └── commands/             ← /new-decision, /check-decisions
 ```
 
-The current `src/main.rs` is throwaway scaffolding; it will be replaced by the `core/` crate
-and (if a CLI test harness is useful) a small binary. Do not build features into `src/main.rs`.
+**Ownership (strict — `0006`):** the **interface side** owns `crates/plugin`, all bridge
+crates, and `host/`; the **algorithms side** owns the pure-Rust algorithm crates. Neither
+side writes the other's crate code; shared boundary types are agreed by communication first
+(§8), usually via a small shared "contract" crate (`0005`).
 
 ---
 
@@ -220,6 +228,10 @@ and (if a CLI test harness is useful) a small binary. Do not build features into
 
 - **Performance comes first** (§0). Judge every change by its effect on input latency and
   UI responsiveness before anything else.
+- **Minimize dependencies** (`0011`). Prefer std / existing workspace deps / a little of our
+  own code. Before adding any new third-party dependency, stop and ask the developer, with
+  the reason and its cost (esp. wasm size). Splitting our own code into more crates is fine
+  (`0005`); new external deps are not, without approval.
 - **Rust core is pure and testable.** No `wasm_bindgen` types leaking logic; keep the state
   machine runnable under a plain `cargo test` on the host target.
 - **Keep the wasm boundary small and serde-based.** Every event/action crossing is a cost
@@ -229,3 +241,29 @@ and (if a CLI test harness is useful) a small binary. Do not build features into
 - **Don't guess user-facing behaviour** — §4 is not optional.
 - **Verify before claiming.** If something is untested on a real Thunderbird build, say so.
 - Confirm Thunderbird API/version facts against `REPORT.md` and the live docs, not memory.
+
+---
+
+## 8. Multi-agent collaboration
+
+Development is split across two concurrent sides with a **strict ownership boundary** (`0006`):
+
+- **Interface side (Agent 1)** — outward-facing: `crates/plugin`, the bridge crate(s), the
+  Rust↔WASM↔JS glue, and `host/`. Owns the host-facing API and the set of types that cross
+  the wasm boundary.
+- **Algorithms side (Agent 2)** — internal: the pure-Rust algorithm crates ported from
+  Vimium's design. No DOM/JS/WASM-binding types.
+
+Rules:
+
+1. **Never write the other side's crate code.** Edits stay within your own crates.
+2. **Communicate frequently.** Use `SendMessage` to share developments that could affect the
+   other side — new boundary types, a changed API shape, the async-support answer, a perf
+   constraint. Discover the other agent with `ListAgents`.
+3. **Resolve before applying.** If you need a change in the other side's code, request it and
+   agree on it *before* anyone edits — do not reach across the boundary.
+4. **Shared boundary types** (types that must cross Rust↔WASM) are agreed jointly, usually by
+   factoring a small shared "contract" crate (`0005`); its owner is agreed between the agents.
+5. **Behavioural choices still follow §4** — query the developer and record a decision; do not
+   let one agent unilaterally settle a user-facing behaviour.
+6. Agents may spawn further sub-agents for their own side's work (`0005` applies to crates).
