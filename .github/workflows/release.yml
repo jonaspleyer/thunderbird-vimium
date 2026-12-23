@@ -61,11 +61,11 @@ jobs:
         with:
           tool: wasm-bindgen-cli@${{ steps.wb.outputs.ver }}
 
-      - name: Build and bundle
+      - name: Build and bundle (release — no logging code or `log` dependency)
         if: steps.v.outputs.new == 'true'
         env:
           TBV_SKIP_WASM_BINDGEN_INSTALL: "1"
-        run: ./scripts/build.sh
+        run: ./scripts/build.sh --release
 
       - name: Create release
         if: steps.v.outputs.new == 'true'

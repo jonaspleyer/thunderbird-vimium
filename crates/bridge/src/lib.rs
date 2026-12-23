@@ -69,8 +69,52 @@ pub fn encode_actions(actions: &[CoreAction]) -> Result<JsValue, JsValue> {
 /// Install the panic hook so a Rust panic surfaces as a readable console error
 /// instead of an opaque `unreachable`. Call once at module init. Cheap and
 /// idempotent enough to call from each session constructor.
+///
+/// In debug builds (the `logging` feature) it also installs the console sink for
+/// the `log` facade (decision `0012`, mechanism R-A); in release neither the
+/// sink nor the `log` dependency is present.
 pub fn init() {
     console_error_panic_hook::set_once();
+    #[cfg(feature = "logging")]
+    logging::install();
+}
+
+/// Debug-only console sink for the `log` facade (decision `0012`). The whole
+/// module — and the `log` dependency — is compiled out of release builds.
+#[cfg(feature = "logging")]
+mod logging {
+    use wasm_bindgen::prelude::*;
+
+    #[wasm_bindgen]
+    extern "C" {
+        // Hand-written binding to `console.log`, so we need no `web-sys` or
+        // logger crate (0011): one tiny import, nothing linked in release.
+        #[wasm_bindgen(js_namespace = console, js_name = log)]
+        fn console_log(message: &str);
+    }
+
+    struct ConsoleLogger;
+
+    impl log::Log for ConsoleLogger {
+        fn enabled(&self, _metadata: &log::Metadata) -> bool {
+            true
+        }
+        fn log(&self, record: &log::Record) {
+            // Shared format `[tbv] <unit>: <msg>` (decision 0012): the record's
+            // target is the unit (e.g. "core"), its args the step message.
+            console_log(&format!("[tbv] {}: {}", record.target(), record.args()));
+        }
+        fn flush(&self) {}
+    }
+
+    static LOGGER: ConsoleLogger = ConsoleLogger;
+
+    /// Install the console logger once; later calls are no-ops.
+    pub fn install() {
+        if log::set_logger(&LOGGER).is_ok() {
+            log::set_max_level(log::LevelFilter::Info);
+        }
+    }
 }
 
 /// Drives an [`Engine`] across the wasm boundary. The concrete

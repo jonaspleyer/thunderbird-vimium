@@ -10,10 +10,22 @@
 # either `zip` or Python for packaging. It runs on Linux, macOS and Windows
 # (git-bash). `wasm-opt` (binaryen) is used if present, otherwise skipped.
 #
+# Build flavour (decision 0012): the DEFAULT is a DEBUG build, which includes
+# step logging (the `logging` feature) and is unoptimised. Pass --release (or set
+# TBV_RELEASE=1) for the optimised, logging-free artifact that gets shipped: it
+# links no `log` dependency and emits no logging code.
+#
+#   ./scripts/build.sh            # debug  (default): logging ON, unoptimised
+#   ./scripts/build.sh --release  # release: logging OFF, optimised + wasm-opt
+#
+# NOTE: debug wasm is much larger and slower than release and is NOT
+# representative of real latency — benchmark and ship the --release build only.
+#
 # Env:
 #   TBV_SKIP_WASM_BINDGEN_INSTALL=1  do not auto-install wasm-bindgen-cli; fail
 #                                    instead if the matching version is absent
 #                                    (CI installs it with a prebuilt binary).
+#   TBV_RELEASE=1                    same as passing --release.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -30,6 +42,17 @@ log()  { printf '\033[1;34m[build]\033[0m %s\n' "$*"; }
 die()  { printf '\033[1;31m[build:error]\033[0m %s\n' "$*" >&2; exit 1; }
 
 PY="$(command -v python3 || command -v python || true)"
+
+# --- build flavour (decision 0012: default debug, with logging) --------------
+PROFILE="debug"
+for arg in "$@"; do
+  case "$arg" in
+    --release) PROFILE="release" ;;
+    --debug)   PROFILE="debug" ;;
+    *) die "unknown argument: $arg (use --release or --debug)" ;;
+  esac
+done
+[ "${TBV_RELEASE:-0}" = "1" ] && PROFILE="release"
 
 # --- read versions -----------------------------------------------------------
 PLUGIN_VERSION="$(grep -m1 '"version"' "$HOST/manifest.json" \
@@ -68,9 +91,15 @@ if [ "$need_install" -eq 1 ]; then
 fi
 
 # --- 1. compile the core to wasm --------------------------------------------
-log "compiling $CRATE -> wasm (release)…"
-cargo build --release --target wasm32-unknown-unknown -p "$CRATE"
-WASM_IN="target/wasm32-unknown-unknown/release/${WASM_NAME}.wasm"
+if [ "$PROFILE" = "release" ]; then
+  log "compiling $CRATE -> wasm (RELEASE: optimised, logging OFF, no \`log\` dep)…"
+  cargo build --release --target wasm32-unknown-unknown -p "$CRATE"
+  WASM_IN="target/wasm32-unknown-unknown/release/${WASM_NAME}.wasm"
+else
+  log "compiling $CRATE -> wasm (DEBUG: unoptimised, logging ON)…"
+  cargo build --target wasm32-unknown-unknown -p "$CRATE" --features logging
+  WASM_IN="target/wasm32-unknown-unknown/debug/${WASM_NAME}.wasm"
+fi
 [ -f "$WASM_IN" ] || die "expected wasm not found: $WASM_IN"
 
 # --- 2. generate JS glue + wasm into host/pkg (ES-module target) -------------
@@ -79,7 +108,9 @@ rm -rf "$PKG"
 wasm-bindgen --target web --out-dir "$PKG" "$WASM_IN"
 
 # --- 3. optional size optimisation ------------------------------------------
-if command -v wasm-opt >/dev/null 2>&1; then
+if [ "$PROFILE" != "release" ]; then
+  log "debug build — skipping wasm-opt"
+elif command -v wasm-opt >/dev/null 2>&1; then
   log "wasm-opt -Oz"
   wasm-opt -Oz "$PKG/${WASM_NAME}_bg.wasm" -o "$PKG/${WASM_NAME}_bg.wasm"
 else
@@ -110,5 +141,6 @@ else
   die "need 'zip' or Python to build the .xpi"
 fi
 
-log "done: $XPI"
+log "done: $XPI  (profile: $PROFILE)"
+[ "$PROFILE" = "release" ] || log "reminder: this is a DEBUG build (logging on, unoptimised) — use --release to ship"
 ls -l "$XPI" 2>/dev/null || true

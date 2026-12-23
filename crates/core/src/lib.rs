@@ -43,6 +43,23 @@ use tbv_keymap::{KeyHandler, KeyMap, KeyResponse};
 use tbv_keys::{KeyEvent, Normalizer, Platform};
 use tbv_settings::Settings;
 
+/// Log one *functional-unit* step (decision `0012`, mechanism R-A).
+///
+/// With the `logging` feature on (debug builds) this forwards to the `log`
+/// facade at info level with target `core`; the host installs a console sink.
+/// With the feature off (release builds) it expands to **nothing** — no logging
+/// code is emitted and the `log` crate is not linked (decision `0012`, points 2
+/// and 3). Only log values that are already used elsewhere, so the no-op
+/// expansion never leaves an unused binding.
+#[cfg(feature = "logging")]
+macro_rules! log_step {
+    ($($arg:tt)*) => { ::log::info!(target: "core", $($arg)*) };
+}
+#[cfg(not(feature = "logging"))]
+macro_rules! log_step {
+    ($($arg:tt)*) => {{}};
+}
+
 /// The engine's command vocabulary. Each variant corresponds to a ratified
 /// behaviour; the key map binds key sequences to these, and [`Engine`] turns a
 /// fired command into [`CoreAction`]s.
@@ -143,6 +160,7 @@ impl Engine {
     /// The single boundary entry point: handle one event, return the actions
     /// the host should perform (decision `0007`/`0008`).
     pub fn handle(&mut self, event: HostEvent) -> Vec<CoreAction> {
+        log_step!("recv input: {event:?} (mode {:?}, pane {:?})", self.mode, self.pane);
         match event {
             HostEvent::Key { key, code, mods, repeat } => {
                 let ev = KeyEvent {
@@ -171,6 +189,7 @@ impl Engine {
     /// Switch to `mode`, resetting the key-sequence state, and emit the
     /// corresponding `EnterMode` action.
     fn enter_mode(&mut self, mode: Mode) -> Vec<CoreAction> {
+        log_step!("enter mode: {mode:?}");
         self.mode = mode;
         self.keys.reset(0);
         vec![CoreAction::EnterMode(mode)]
@@ -206,6 +225,7 @@ impl Engine {
     }
 
     fn run_command(&mut self, command: Command, count: Option<u32>) -> Vec<CoreAction> {
+        log_step!("dispatch command: {command:?} (count {count:?})");
         let n = count.unwrap_or(1) as i32;
         match command {
             Command::SelectNext => {
@@ -321,6 +341,7 @@ impl Engine {
     }
 
     fn finish_hint_activation(&mut self, id: u32) -> Vec<CoreAction> {
+        log_step!("activate target: {id}");
         self.matcher = None;
         self.last_active = None;
         self.mode = Mode::Normal;
@@ -349,6 +370,7 @@ impl Engine {
             .into_iter()
             .map(|t| tbv_hints::HintTarget { id: t.id, text: t.text })
             .collect();
+        log_step!("hint targets received: {} target(s)", hint_targets.len());
 
         // No hintable targets: abort hint mode.
         if hint_targets.is_empty() {
@@ -374,6 +396,7 @@ impl Engine {
     }
 
     fn on_focus(&mut self, pane: Pane, editable: bool) -> Vec<CoreAction> {
+        log_step!("focus changed: pane {pane:?}, editable {editable}");
         self.pane = pane;
         self.keys.reset(0);
         // If a hint round was open, leaving the region ends it.
@@ -400,6 +423,7 @@ impl Engine {
     }
 
     fn on_settings(&mut self, raw: RawSettings) {
+        log_step!("settings loaded");
         self.settings = Settings::merge(&raw.0);
         self.normalizer = build_normalizer(&self.settings);
         // NOTE: user `keyMappings` config-text parsing (Vimium's `map`/`unmap`

@@ -30,3 +30,10 @@ js-sys = { workspace = true }
 # Algorithm side (Agent 2): the pure-Rust engine. The plugin adapts it to
 # `bridge::Engine` (the engine itself has no wasm/DOM dependency, per 0008).
 tbv-core = { path = "../core" }
+
+[features]
+# Debug-only logging (decision 0012, R-A). build.sh enables this for debug builds
+# and omits it for release, so a release wasm bundle links no `log` dependency
+# and emits no logging code. Forwards to the core (log sites) and the bridge
+# (console sink install).
+logging = ["tbv-core/logging", "tbv-bridge/logging"]

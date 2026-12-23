@@ -29,3 +29,12 @@ wasm-bindgen-futures = { workspace = true }
 js-sys = { workspace = true }
 serde-wasm-bindgen = { workspace = true }
 console_error_panic_hook = { workspace = true }
+# Optional logging facade (decision 0012, R-A). Only linked with `logging` on
+# (debug); absent from release. The console sink is hand-written here (no extra
+# logger crate) to respect 0011.
+log = { workspace = true, optional = true }
+
+[features]
+# Debug-only logging: installs the console sink for the `log` facade. Omitted in
+# release so neither the sink nor the `log` dependency ships (decision 0012).
+logging = ["dep:log"]

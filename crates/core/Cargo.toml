@@ -24,6 +24,15 @@ tbv-keys = { path = "../keys" }
 tbv-keymap = { path = "../keymap" }
 tbv-hints = { path = "../hints" }
 tbv-settings = { path = "../settings" }
+# Optional logging facade (decision 0012, R-A). Only linked when `logging` is on
+# (debug builds); absent from release so no logging code or dependency ships.
+log = { workspace = true, optional = true }
+
+[features]
+# Debug-only step logging. Enabled by build.sh for debug builds, omitted for
+# release. When off, the `log_step!` macro expands to nothing and `log` is not a
+# dependency (decision 0012, points 2 and 3).
+logging = ["dep:log"]
 
 [dev-dependencies]
 serde_json = { workspace = true }
