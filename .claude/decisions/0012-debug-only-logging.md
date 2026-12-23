@@ -44,17 +44,25 @@ may not touch `console`/DOM directly; it must log through a sink the host instal
    `build.sh`. Both realms funnel through one format (`[tbv] <unit>: <msg>`) so core and host
    logs read as a single coherent stream (the core's sink is the host's log function).
 
-6. **Mechanism:** the concrete implementation is **pending developer selection** among the
-   options presented in the chat for this decision:
-   - Rust core: **R-A** `log` crate facade — if chosen, `log` MUST be an *optional* dependency
-     enabled only in debug, so release links none of it (decision point 3); needs a 0011
-     dependency approval · **R-B** hand-rolled zero-dep `tbv_log!` macro gated on
-     `cfg(debug_assertions)` (no dependency; satisfies point 3 trivially) · **R-C** Cargo
-     feature `debug-logging`.
-   - JS host: **J-A** build-injected `TBV_DEBUG` constant + wrapper · **J-C** minifier strips
-     logs in release. (**J-B** core-only logging is rejected: it cannot log host-side units
-     like overlay rendering.)
-   This record is updated with the chosen mechanism once selected, before the code lands.
+6. **Mechanism (selected 2026-12-23): R-A + J-B (for now).**
+   - **Rust core — R-A:** use the `log` crate as the logging facade. Per point 3, `log` is an
+     *optional* dependency enabled only by a **non-default `logging` feature**; the facade
+     calls go through a thin `log_step!` macro that is `#[cfg(feature = "logging")]` — it
+     expands to `log::info!(target: "core", …)` with the feature on and to **nothing** without,
+     so release emits no logging code and does not link `log`. The wasm entry side
+     (`tbv-bridge`) installs a tiny hand-written `log::Log` sink that forwards to the JS
+     `console` (no extra logger crate, to respect `0011`). Choosing R-A is the developer's
+     `0011` approval of the `log` crate.
+   - **JS host — J-B (for now):** the host JS adds **no** step logging of its own; every step
+     log originates in the Rust core and reaches the console through the installed sink. This
+     is a deliberate, developer-accepted deferral: the host-side functional units named in
+     point 1 (e.g. overlay rendering, target discovery) are **not logged yet**, so point 1's
+     coverage is core-side only until host logging is added (likely J-A later). This is a
+     known scope limit, not a contradiction of point 1.
+   - **Build flavour:** `build.sh` defaults to the **debug** profile and passes
+     `--features logging`; a `--release` / `TBV_RELEASE=1` opt-in builds the optimised,
+     logging-free artifact. CI's release workflow builds with `--release`, so every shipped
+     `.xpi` contains no logging code and no `log` dependency.
 
 ### Key bindings defined here (if any)
 
