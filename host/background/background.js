@@ -34,14 +34,26 @@ async function registerContentScripts() {
     }
   ]);
 
-  // Compose body (phase 2).
-  await messenger.scripting.compose.registerScripts([
-    {
-      id: "tbv-compose",
-      js: ["content/compose.js"],
-      css: ["content/hints.css"]
-    }
-  ]);
+  // Compose body (phase 2). `scripting.compose` is only exposed when the add-on
+  // holds the `compose` permission (confirmed: Thunderbird docs,
+  // scripting.compose API — requires `compose` + `scripting`). We do NOT request
+  // `compose` yet (phase 1 is the message body only), so this namespace is
+  // expected to be undefined for now — guard it so init never aborts. Add the
+  // `compose` permission to manifest.json when phase 2 begins.
+  if (messenger.scripting.compose) {
+    await messenger.scripting.compose.registerScripts([
+      {
+        id: "tbv-compose",
+        js: ["content/compose.js"],
+        css: ["content/hints.css"]
+      }
+    ]);
+  } else {
+    console.info(
+      "[tbv] scripting.compose unavailable (no `compose` permission) — " +
+      "skipping compose scripts; this is expected in phase 1."
+    );
+  }
 }
 
 /** The global enable/disable toggle (the ONLY thing the `commands` API does here). */
