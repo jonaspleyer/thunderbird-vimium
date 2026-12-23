@@ -1,0 +1,23 @@
+# crates/hints — hint label generation + incremental matching.
+#
+# Ports the LOGIC half of Vimium's `content_scripts/link_hints.js`:
+#   * AlphabetHints — the scattered prefix-free label alphabet + prefix match
+#     (the default "F" experience);
+#   * FilterHints   — numeric labels + fuzzy link-TEXT filtering with
+#     re-numbering and an active marker.
+#
+# DOM element discovery and overlay rendering are NOT here — they live in the JS
+# host (AGENTS.md §3). This crate only decides labels and matches keystrokes.
+# Pure, synchronous, no DOM, no wasm (decisions 0006, 0010).
+
+[package]
+name = "tbv-hints"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]

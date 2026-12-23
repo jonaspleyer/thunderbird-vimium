@@ -1,0 +1,22 @@
+# crates/keys — key normalisation + key-sequence parsing.
+#
+# Rust port of Vimium's `lib/keyboard_utils.js` (event -> normalised key string)
+# and the `parseKeySequence` logic from `background_scripts/commands.js`
+# (key-notation string -> token list).
+#
+# Pure, synchronous, no DOM, no wasm (decisions 0006, 0007). The host sends RAW
+# key fields (event.key, event.code, modifier booleans); normalisation into
+# Vimium key notation happens HERE so the layout/translation logic has a single
+# tested source of truth (AGENTS.md §3).
+
+[package]
+name = "tbv-keys"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]

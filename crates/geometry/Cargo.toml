@@ -1,0 +1,16 @@
+# crates/geometry — pure rectangle geometry (port of Vimium's lib/rect.js).
+#
+# Pure, deterministic, no I/O, no DOM, no wasm. Algorithms side (Agent 2),
+# per .claude/decisions/0006 and 0007 (synchronous pure functions).
+
+[package]
+name = "tbv-geometry"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]

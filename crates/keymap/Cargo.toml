@@ -1,0 +1,24 @@
+# crates/keymap — key-mapping trie + key-state machine.
+#
+# Ports two pieces of Vimium's design:
+#   * the nested key-to-command trie built by `installKeyStateMapping`
+#     (background_scripts/commands.js);
+#   * the key-state walker in `content_scripts/mode_key_handler.js`
+#     (KeyHandlerMode) — count prefixes, pass keys, Escape handling.
+#
+# Pure, synchronous, no DOM, no wasm (decisions 0006, 0010). Generic over the
+# command payload `C`, so it carries no knowledge of specific Thunderbird
+# commands — the plugin binds `C` to the concrete command/action type.
+
+[package]
+name = "tbv-keymap"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+tbv-keys = { path = "../keys" }

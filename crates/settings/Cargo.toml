@@ -1,0 +1,26 @@
+# crates/settings — typed settings schema + merge over defaults.
+#
+# Port of the relevant half of Vimium's `lib/settings.js`: the default option
+# values and the "user overrides defaults" merge. Trimmed to the options this
+# project's core actually uses (hint alphabets, scroll step, keyboard-layout
+# flag, key mappings) — browser-only options (search engines, vomnibar, new-tab)
+# are out of scope for a mail client.
+#
+# The host reads storage and passes an opaque blob (contract `RawSettings`,
+# a `serde_json::Value`); this crate merges it into a typed `Settings`. The
+# typed form stays HERE (decision 0009 R3), never crossing the wasm boundary.
+#
+# Pure, synchronous, no DOM, no wasm (decisions 0006, 0010).
+
+[package]
+name = "tbv-settings"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+serde_json = { workspace = true }
