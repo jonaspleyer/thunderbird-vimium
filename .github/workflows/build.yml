@@ -49,6 +49,15 @@ jobs:
           TBV_SKIP_WASM_BINDGEN_INSTALL: "1"   # use the prebuilt CLI above
         run: ./scripts/build.sh
 
+      # Layer-"B" test: drive the just-built wasm bundle across the Rust<->WASM
+      # boundary and assert the actions it returns. Runs on every matrix OS, so
+      # it also proves the wasm actually loads and runs on each platform.
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: WASM boundary test
+        run: deno test --allow-read tests/boundary_test.ts
+
       - name: Upload .xpi
         if: matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@v4
