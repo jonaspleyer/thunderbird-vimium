@@ -1,0 +1,32 @@
+# Runs the Rust test suite (and clippy) on Ubuntu only.
+#
+# The algorithm/interface crates are host-testable pure Rust (decisions 0007,
+# 0010), so a normal `cargo test` on one OS is the right, cheapest signal — no
+# wasm or Thunderbird needed here. Cross-platform concerns are covered by the
+# build workflow.
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (stable + clippy)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Clippy (deny warnings)
+        run: cargo clippy --workspace -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace
