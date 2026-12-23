@@ -1,0 +1,32 @@
+# The plugin crate: the single WASM bundle that ties the project together.
+#
+# This is the one crate compiled to wasm and loaded by the JavaScript host
+# (see .claude/decisions/0001-architecture-rust-wasm-bridge.md). It depends on
+# the interface crate(s) and the algorithm crate(s) and re-exports the entry
+# points the host calls.
+#
+# OWNER: the interface side (Agent 1). It wires in the algorithm crates as
+# dependencies as they appear; it does not implement algorithm logic here.
+
+[package]
+name = "thunderbird-vimium-plugin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+# cdylib: required to emit a wasm module. rlib: lets other crates / tests link it.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Interface side (Agent 1):
+tbv-bridge = { path = "../bridge" }
+tbv-contract = { path = "../contract" }
+wasm-bindgen = { workspace = true }
+wasm-bindgen-futures = { workspace = true }
+js-sys = { workspace = true }
+
+# Algorithm side (Agent 2): the pure-Rust engine. The plugin adapts it to
+# `bridge::Engine` (the engine itself has no wasm/DOM dependency, per 0008).
+tbv-core = { path = "../core" }

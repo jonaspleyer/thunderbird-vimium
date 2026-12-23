@@ -1,0 +1,31 @@
+# crates/bridge — the Rust ↔ WASM ↔ JS boundary glue.
+#
+# This is the ONLY place (besides `crates/plugin`) that touches wasm-bindgen.
+# It turns host-sent JS values into `tbv-contract` events and the core's actions
+# back into JS values, sets up the panic hook/logging, and provides the async
+# helper for the few host calls that must cross into JS Promises.
+#
+# It depends ONLY on `tbv-contract` (not on any algorithm crate), so the
+# boundary stays decoupled from the logic. The concrete `#[wasm_bindgen]` entry
+# points live in `crates/plugin`, which owns wiring a concrete `Engine` in.
+#
+# OWNER: interface side (Agent 1). See .claude/decisions/0008 (bridge
+# architecture) and 0007 (sync boundary / async only at the edge).
+
+[package]
+name = "tbv-bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+tbv-contract = { path = "../contract" }
+wasm-bindgen = { workspace = true }
+wasm-bindgen-futures = { workspace = true }
+js-sys = { workspace = true }
+serde-wasm-bindgen = { workspace = true }
+console_error_panic_hook = { workspace = true }
