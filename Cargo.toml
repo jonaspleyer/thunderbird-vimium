@@ -1,6 +1,43 @@
-[package]
-name = "thunderbird-vimium"
+# Virtual workspace root for thunderbird-vimium.
+#
+# This manifest defines NO package of its own — it only ties the member crates
+# together. New crates are picked up automatically by the `crates/*` glob, so
+# adding a crate never requires editing this file (avoids cross-agent conflicts).
+#
+# Crate ownership (see .claude/decisions/0006-workspace-and-crate-ownership.md):
+#   * crates/plugin              — the WASM bundle / entrypoint   (interface side)
+#   * crates/<interface crates>  — outward-facing, TB <-> Rust    (interface side)
+#   * crates/<algorithm crates>  — pure Rust internal libraries   (algorithms side)
+
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
+repository = "https://github.com/jonas/thunderbird-vimium"
 
-[dependencies]
+# Shared dependency versions. Agents add entries here as needed and reference
+# them from member crates with `foo.workspace = true`, so versions stay aligned.
+[workspace.dependencies]
+# --- pure-Rust (safe for the algorithms side too) ---
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0"
+# --- interface side only: the wasm boundary. Keep these OUT of algorithm crates. ---
+wasm-bindgen = "0.2.130"
+js-sys = "0.3.107"
+web-sys = "0.3.107"
+wasm-bindgen-futures = "0.4.80"
+serde-wasm-bindgen = "0.6.5"
+console_error_panic_hook = "0.1.7"
+
+# Release profile tuned for the WASM bundle: small, fast code. Performance and
+# binary size are the north star (AGENTS.md §0).
+[profile.release]
+opt-level = "s"   # optimize for size (wasm download/parse cost); revisit vs "3" with real benchmarks
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
