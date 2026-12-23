@@ -1,0 +1,58 @@
+# Builds and bundles the add-on with scripts/build.sh.
+#
+# The compiled artifact is WebAssembly, which is OS-independent — the host OS
+# does not change the wasm bytes. We nonetheless run the build on Linux, macOS
+# and Windows to prove the build *script* is portable and yields a loadable
+# .xpi on every platform. (The test suite, by contrast, runs on Ubuntu only.)
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: build .xpi (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash          # use git-bash on Windows so one script runs everywhere
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (stable + wasm target)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+
+      # Single source of truth for the wasm-bindgen-cli version: read it from
+      # Cargo.lock and install the matching prebuilt binary (fast, cross-OS).
+      - name: Resolve required wasm-bindgen version
+        id: wb
+        run: echo "ver=$(awk '/^name = \"wasm-bindgen\"$/{f=1} f&&/^version = /{gsub(/[\",]/,\"\");print $3; exit}' Cargo.lock)" >> "$GITHUB_OUTPUT"
+
+      - name: Install wasm-bindgen-cli
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@${{ steps.wb.outputs.ver }}
+
+      - name: Build and bundle
+        env:
+          TBV_SKIP_WASM_BINDGEN_INSTALL: "1"   # use the prebuilt CLI above
+        run: ./scripts/build.sh
+
+      - name: Upload .xpi
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: thunderbird-vimium-xpi
+          path: dist/*.xpi
+          if-no-files-found: error
