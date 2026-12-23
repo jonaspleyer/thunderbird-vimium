@@ -1,0 +1,31 @@
+# crates/contract — the boundary contract (type-only).
+#
+# The serde-serialisable messages that cross the Rust <-> WASM <-> JS boundary.
+# NO wasm-bindgen, NO DOM, NO I/O — just plain data types, so BOTH sides depend
+# on it:
+#   * the interface side (bridge/plugin) (de)serialises these at the wasm edge;
+#   * the algorithms side builds/consumes them as pure values, unit-testable
+#     under a plain `cargo test` on the host target.
+#
+# OWNER: interface side (Agent 1), per .claude/decisions/0006. Shapes are
+# co-designed with the algorithms side (Agent 2); changes are agreed in
+# conversation first, never by cross-side edits (AGENTS.md §8).
+#
+# See .claude/decisions/0009-boundary-contract-types.md.
+
+[package]
+name = "tbv-contract"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
