@@ -25,3 +25,4 @@ Add a new line with `/new-decision`. Audit the whole list with `/check-decisions
 - [0009] Boundary contract types (`HostEvent`/`CoreAction`), v0, co-designed with Agent 2 — Accepted (2026-12-23) → 0009-boundary-contract-types.md
 - [0010] Algorithm crates are synchronous pure functions (no async/wasm in the core) — Accepted (2026-12-23) → 0010-algorithm-crates-are-synchronous.md
 - [0011] Minimize dependencies; prompt the developer before adding any new one — Accepted (2026-12-23) → 0011-minimize-dependencies.md
+- [0012] Log every major functional unit; debug-only, no logging code or dependency in release (default build = debug) — Accepted (2026-12-23) → 0012-debug-only-logging.md
