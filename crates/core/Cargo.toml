@@ -1,0 +1,29 @@
+# crates/core — the engine: integrates the algorithm crates into the
+# `HostEvent -> Vec<CoreAction>` decider.
+#
+# This is "Agent 2's engine crate" referenced by decision 0008: it consumes
+# contract types and drives the pure algorithm crates (keys, keymap, hints,
+# settings). It does NOT implement `bridge::Engine` (that would pull in wasm) —
+# the plugin writes a one-line adapter. Synchronous, no DOM, no wasm (0007,
+# 0010). `tbv-contract` is pure serde, so depending on it keeps this crate
+# testable under a plain `cargo test`.
+
+[package]
+name = "tbv-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+tbv-contract = { path = "../contract" }
+tbv-keys = { path = "../keys" }
+tbv-keymap = { path = "../keymap" }
+tbv-hints = { path = "../hints" }
+tbv-settings = { path = "../settings" }
+
+[dev-dependencies]
+serde_json = { workspace = true }
