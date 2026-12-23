@@ -35,11 +35,12 @@ XPI="$(cd "$(dirname "$XPI")" && pwd)/$(basename "$XPI")"   # absolutise
 
 # --- fresh, empty profile; guaranteed cleanup --------------------------------
 PROFILE="$(mktemp -d "${TMPDIR:-/tmp}/tbv-e2e-profile.XXXXXX")"
+TB_LOG="$(mktemp "${TMPDIR:-/tmp}/tbv-e2e-tb.XXXXXX.log")"   # Thunderbird's own output
 TB_PID=""
 cleanup() {
   [ -n "$TB_PID" ] && kill "$TB_PID" 2>/dev/null || true
   wait 2>/dev/null || true
-  rm -rf "$PROFILE"
+  rm -rf "$PROFILE" "$TB_LOG"
   echo "[e2e] cleaned up profile $PROFILE"
 }
 trap cleanup EXIT INT TERM
@@ -64,7 +65,11 @@ EOF
 echo "[e2e] launching headless Thunderbird (profile: $PROFILE, marionette: $PORT)"
 # MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1 lets Marionette run privileged chrome scripts
 # (required by recent Thunderbird) — needed to drive the 3-pane UI later.
-MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1 "$TB_BIN" -no-remote -headless -marionette -profile "$PROFILE" &
+# Thunderbird's own stdout/stderr (Marionette INFO lines, graphics warnings, and
+# the benign "Exiting due to channel error." it prints on shutdown) goes to a log
+# file, not the terminal — only our own [e2e] lines show, and the log is dumped
+# only if something fails.
+MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1 "$TB_BIN" -no-remote -headless -marionette -profile "$PROFILE" >"$TB_LOG" 2>&1 &
 TB_PID=$!
 
 # --- wait for the Marionette port to open ------------------------------------
@@ -76,6 +81,7 @@ for _ in $(seq 1 60); do
 done
 
 # --- drive it: install the add-on temporarily and smoke-check ----------------
+set +e
 python3 - "$XPI" "$PORT" <<'PY'
 import sys
 from marionette_driver.marionette import Marionette
@@ -101,5 +107,12 @@ finally:
     except Exception:
         pass
 PY
+rc=$?
+set -e
+if [ "$rc" -ne 0 ]; then
+  echo "[e2e] marionette step failed (rc=$rc) — last Thunderbird log lines:" >&2
+  tail -n 50 "$TB_LOG" >&2
+  exit "$rc"
+fi
 
 echo "[e2e] done"
